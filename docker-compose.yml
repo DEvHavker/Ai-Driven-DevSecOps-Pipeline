@@ -1,0 +1,79 @@
+version: '3.8'
+
+services:
+  # ----------------------------------------
+  # 1. Gitea: Local Version Control
+  # ----------------------------------------
+  gitea:
+    image: gitea/gitea:latest
+    container_name: pipeline_gitea
+    environment:
+      - USER_UID=1000
+      - USER_GID=1000
+    restart: always
+    networks:
+      - cicd_net
+    volumes:
+      - ./gitea_data:/data
+      - /etc/timezone:/etc/timezone:ro
+      - /etc/localtime:/etc/localtime:ro
+    ports:
+      - "3000:3000"
+      - "2222:22"
+
+  # ----------------------------------------
+  # 2. Jenkins: CI/CD Orchestrator
+  # ----------------------------------------
+  jenkins:
+    image: jenkins/jenkins:lts
+    container_name: pipeline_jenkins
+    user: root # Required to install additional packages like Ansible inside the container later
+    restart: always
+    networks:
+      - cicd_net
+    volumes:
+      - ./jenkins_data:/var/jenkins_home
+      # Mount the Docker socket so Jenkins can build Docker containers later if needed
+      - /var/run/docker.sock:/var/run/docker.sock 
+    ports:
+      - "8080:8080"
+      - "50000:50000"
+
+  # ----------------------------------------
+  # 3. Target Server A (Staging)
+  # ----------------------------------------
+  staging_server:
+    image: ubuntu:latest
+    container_name: target_staging
+    command: tail -f /dev/null # Keeps the container running
+    networks:
+      - cicd_net
+
+  # ----------------------------------------
+  # 4. Target Server B (Production)
+  # ----------------------------------------
+  production_server:
+    image: ubuntu:latest
+    container_name: target_production
+    command: tail -f /dev/null
+    networks:
+      - cicd_net
+  
+  # ----------------------------------------
+  # 5. Nexus: Artifact Repository
+  # ----------------------------------------
+  nexus:
+    image: sonatype/nexus3:latest
+    container_name: pipeline_nexus
+    restart: always
+    networks:
+      - cicd_net
+    volumes:
+      - ./nexus_data:/nexus-data
+    ports:
+      - "8081:8081"
+
+networks:
+  cicd_net:
+    driver: bridge
+  
