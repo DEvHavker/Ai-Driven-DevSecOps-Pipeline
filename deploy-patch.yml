@@ -1,0 +1,45 @@
+---
+- name: Deploy Secure React App to Staging
+  hosts: staging
+  become: yes
+  tasks:
+    - name: Ensure Nginx is installed
+      apt:
+        name: nginx
+        state: present
+        update_cache: yes
+
+    - name: Download secure artifact from Nexus
+      get_url:
+        # NOTE: Replace this URL with your actual Nexus download link from earlier!
+        url: "http://pipeline_nexus:8081/repository/patch-releases/react-build-latest.tar.gz" 
+        dest: "/tmp/react-build.tar.gz"
+        url_username: "admin"
+        url_password: "YOUR_NEXUS_PASSWORD"
+
+    - name: Ensure extraction directory exists
+      file:
+        path: "/tmp/secure-app"
+        state: directory
+
+    - name: Extract the artifact
+      unarchive:
+        src: "/tmp/react-build.tar.gz"
+        dest: "/tmp/secure-app"
+        remote_src: yes
+
+    - name: Clear old default Nginx files
+      file:
+        path: "/var/www/html/index.nginx-debian.html"
+        state: absent
+
+    - name: Deploy new React build to Nginx web root
+      copy:
+        src: "/tmp/secure-app/build/"
+        dest: "/var/www/html/"
+        remote_src: yes
+
+    - name: Ensure Nginx service is running
+      service:
+        name: nginx
+        state: started
